@@ -83,40 +83,40 @@ import UniformTypeIdentifiers
 
     func stop() { listener?.cancel(); listener = nil; isRunning = false; localURL = "" }
 
-    private func serve(_ connection: NWConnection, root: URL) {
+    nonisolated private func serve(_ connection: NWConnection, root: URL) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { [weak self] data, _, _, error in
             guard let self, let data, error == nil,
                   let request = String(data: data, encoding: .utf8),
                   let firstLine = request.components(separatedBy: "\r\n").first else { connection.cancel(); return }
             let parts = firstLine.split(separator: " ")
             guard parts.count >= 2, parts[0] == "GET" || parts[0] == "HEAD" else {
-                self.respond(connection, status: "405 Method Not Allowed", body: Data("Method Not Allowed".utf8), mime: "text/plain; charset=utf-8"); return
+                Self.respond(connection, status: "405 Method Not Allowed", body: Data("Method Not Allowed".utf8), mime: "text/plain; charset=utf-8"); return
             }
             let rawPath = String(parts[1]).components(separatedBy: "?").first ?? "/"
             let decoded = rawPath.removingPercentEncoding ?? "/"
             let relative = decoded.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             let requested = root.appendingPathComponent(relative).standardizedFileURL
             guard requested.path == root.path || requested.path.hasPrefix(root.path + "/") else {
-                self.respond(connection, status: "403 Forbidden", body: Data("Forbidden".utf8), mime: "text/plain"); return
+                Self.respond(connection, status: "403 Forbidden", body: Data("Forbidden".utf8), mime: "text/plain"); return
             }
             var isDir: ObjCBool = false
             var file = requested
             if FileManager.default.fileExists(atPath: file.path, isDirectory: &isDir), isDir.boolValue { file.appendPathComponent("index.html") }
             if FileManager.default.fileExists(atPath: file.path), let body = try? Data(contentsOf: file) {
-                self.respond(connection, status: "200 OK", body: body, mime: Self.mimeType(file.pathExtension), headOnly: parts[0] == "HEAD")
+                Self.respond(connection, status: "200 OK", body: body, mime: Self.mimeType(file.pathExtension), headOnly: parts[0] == "HEAD")
             } else {
-                self.respond(connection, status: "404 Not Found", body: Data("404 - Not Found".utf8), mime: "text/plain; charset=utf-8")
+                Self.respond(connection, status: "404 Not Found", body: Data("404 - Not Found".utf8), mime: "text/plain; charset=utf-8")
             }
         }
     }
 
-    private func respond(_ c: NWConnection, status: String, body: Data, mime: String, headOnly: Bool = false) {
+    nonisolated private static func respond(_ c: NWConnection,, status: String, body: Data, mime: String, headOnly: Bool = false) {
         let header = "HTTP/1.1 \(status)\r\nContent-Type: \(mime)\r\nContent-Length: \(body.count)\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n"
         var response = Data(header.utf8); if !headOnly { response.append(body) }
         c.send(content: response, completion: .contentProcessed { _ in c.cancel() })
     }
 
-    private static func mimeType(_ ext: String) -> String {
+    nonisolated private static func mimeType(_ ext: String) -> String {
         switch ext.lowercased() {
         case "html", "htm": return "text/html; charset=utf-8"
         case "css": return "text/css; charset=utf-8"
