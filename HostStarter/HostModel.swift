@@ -110,7 +110,7 @@ import UniformTypeIdentifiers
         }
     }
 
-    nonisolated private static func respond(_ c: NWConnection,, status: String, body: Data, mime: String, headOnly: Bool = false) {
+    nonisolated private static func respond(_ c: NWConnection, status: String, body: Data, mime: String, headOnly: Bool = false) {
         let header = "HTTP/1.1 \(status)\r\nContent-Type: \(mime)\r\nContent-Length: \(body.count)\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n"
         var response = Data(header.utf8); if !headOnly { response.append(body) }
         c.send(content: response, completion: .contentProcessed { _ in c.cancel() })
